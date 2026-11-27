@@ -1,1 +1,1 @@
-# B22_AI_Group_35
+# B22_IT_Group_35
