@@ -22,9 +22,19 @@ public class CategoryUiSteps {
     private CategoryPage categoryPage;
     private final Map<String, Integer> seededIds = new LinkedHashMap<>();
     private final List<Integer> cleanupIds = new ArrayList<>();
+    private static final String PLANTS_PATH = "/api/admin/plants";
+    private final List<Integer> cleanupPlantIds = new ArrayList<>();
 
     @After("@category-ui")
     public void tearDown() {
+        // 1. Delete seeded plants first so sub-categories can be removed cleanly
+        for (int i = cleanupPlantIds.size() - 1; i >= 0; i--) {
+            given().spec(ApiAuthHelper.adminSpec())
+                    .when().delete(PLANTS_PATH + "/" + cleanupPlantIds.get(i));
+        }
+        cleanupPlantIds.clear();
+
+        // 2. Delete seeded categories (children before parents)
         for (int i = cleanupIds.size() - 1; i >= 0; i--) {
             given().spec(ApiAuthHelper.adminSpec())
                     .when().delete(CATEGORIES_PATH + "/" + cleanupIds.get(i));
@@ -94,6 +104,31 @@ public class CategoryUiSteps {
         Integer parentId = seededIds.get(parentName);
         assertNotNull("Parent not seeded: " + parentName, parentId);
         seededIds.put(childName, createViaApi(childName, parentId));
+    }
+
+    @Given("via API a sub-category {string} under {string} has {int} plants")
+    public void seedSubCategoryWithPlants(String subName, String parentName, int plantCount) {
+        deleteMainCategoryAndChildrenIfPresent(parentName);
+        int parentId = createViaApi(parentName, null);
+        int subId = createViaApi(subName, parentId);
+        seededIds.put(parentName, parentId);
+        seededIds.put(subName, subId);
+
+        for (int i = 1; i <= plantCount; i++) {
+            Map<String, Object> plantBody = new LinkedHashMap<>();
+            plantBody.put("name", "AutoPlant" + i);
+            plantBody.put("categoryId", subId);
+            plantBody.put("price", 10.0);
+            plantBody.put("quantity", 5);
+
+            Response res = given()
+                    .spec(ApiAuthHelper.adminSpec())
+                    .body(plantBody)
+                    .when()
+                    .post(PLANTS_PATH);
+            res.then().statusCode(201);
+            cleanupPlantIds.add(res.jsonPath().getInt("data.id"));
+        }
     }
 
     @When("admin navigates to the categories page")
