@@ -1,0 +1,7 @@
+baseUrl=http://localhost:8080
+adminUsername=YOUR_ADMIN_USERNAME
+adminPassword=YOUR_ADMIN_PASSWORD
+clientUsername=YOUR_CLIENT_USERNAME
+clientPassword=YOUR_CLIENT_PASSWORD
+headless=false
+timeoutSeconds=10
