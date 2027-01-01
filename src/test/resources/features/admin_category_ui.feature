@@ -120,8 +120,9 @@ Feature: Admin Category Management UI
     And the category list should contain "Orchids"
     And the category list should not contain "Ferns"
 
-  @CAT-UI-014 @manual-plants-precondition
+  @CAT-UI-014
   Scenario: Display the reason a category with plants cannot be deleted
+    Given via API a sub-category "Palms" under "Trees" has 2 plants
     When admin navigates to the categories page
     And admin clicks Delete on category "Palms"
     Then the confirmation dialog should ask 'Are you sure you want to delete the category "Palms"?'
