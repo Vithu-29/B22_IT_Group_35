@@ -8,8 +8,8 @@ import org.junit.runner.RunWith;
 @CucumberOptions(
         features = "src/test/resources/features",
         glue = "stepdefinitions",
-        tags = "@plant-ui and not @empty-plants-db",
-        plugin = {"pretty", "html:target/cucumber-plant-ui-report.html"}
+        tags = "@plant and not @empty-plants-db and not @manual-sales-precondition",
+        plugin = {"pretty", "html:target/cucumber-plant-report.html"}
 )
 public class PlantTestRunner {
 }
