@@ -9,7 +9,7 @@ pipeline {
     stages {
         stage('Checkout') {
             steps {
-                git branch: 'main', url: 'https://github.com/Vithu-29/qa-automation-group35.git'
+                git branch: 'main', url: 'https://github.com/Vithu-29/B22_IT_Group_35.git'
             }
         }
         stage('Run Automated Tests') {
