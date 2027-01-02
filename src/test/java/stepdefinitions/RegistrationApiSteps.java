@@ -4,6 +4,7 @@ import io.cucumber.java.en.*;
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import utils.Config;
+import utils.RegistrationData;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -19,6 +20,9 @@ public class RegistrationApiSteps {
 
     private Response response;
     private String seededEmail;
+    private RegistrationData.Client inactiveClient;
+    private String sentFullName;
+    private String sentUsername;
     private String expectedTrimmedFullName;
     private String expectedTrimmedEmail;
     private String expectedTrimmedUsername;
@@ -55,6 +59,20 @@ public class RegistrationApiSteps {
                 "Anush Thambimuthu", seededEmail, "anush_" + s, "Anush1234", "Anush1234"
         ));
         res.then().statusCode(201);
+    }
+
+    @Given("an inactive client exists for the registration API")
+    public void seedInactiveClient() {
+        inactiveClient = RegistrationData.createInactiveClient();
+    }
+
+    @When("a guest registers using the inactive client's username in uppercase and a unique email")
+    public void registerInactiveUsername() {
+        String s = uniqueSuffix(6);
+        response = postRegister(buildPayload(
+                "Anush Thambimuthu", "anush_" + s + "@gmail.com", inactiveClient.username().toUpperCase(),
+                "Anush1234", "Anush1234"
+        ));
     }
 
     @When("a guest registers with unique fullName {string}, password {string} and confirmPassword {string}")
@@ -118,6 +136,7 @@ public class RegistrationApiSteps {
         String s = uniqueSuffix(6);
         String prefix = "Anush ";
         String fullName = prefix + "T".repeat(length - prefix.length());
+        sentFullName = fullName;
         response = postRegister(buildPayload(
                 fullName, "anush_" + s + "@gmail.com", "anush_" + s, "Anush1234", "Anush1234"
         ));
@@ -128,6 +147,7 @@ public class RegistrationApiSteps {
         String s = uniqueSuffix(6);
         String prefix = "anush_";
         String username = prefix + s + "0".repeat(length - prefix.length() - s.length());
+        sentUsername = username;
         response = postRegister(buildPayload(
                 "Anush Thambimuthu", "anush_" + s + "@gmail.com", username, "Anush1234", "Anush1234"
         ));
@@ -174,11 +194,13 @@ public class RegistrationApiSteps {
     public void verifyFullNameLength(int expectedLength) {
         String actual = response.jsonPath().getString("data.fullName");
         assertEquals(expectedLength, actual.length());
+        assertEquals(sentFullName, actual);
     }
 
     @Then("registration API response data.username should have length {int}")
     public void verifyUsernameLength(int expectedLength) {
         String actual = response.jsonPath().getString("data.username");
         assertEquals(expectedLength, actual.length());
+        assertEquals(sentUsername, actual);
     }
 }

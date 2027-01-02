@@ -39,9 +39,10 @@ Feature: Client Registration API
     And registration API response success should be false
     And registration API response error for "email" should be "Email is already registered"
 
-  @ACC-API-006 @manual-inactive-user
+  @ACC-API-006
   Scenario: Keep an inactive username reserved
-    When a guest registers with fullName "Anush Thambimuthu", unique email, username "ANUSH_T", password "Anush1234", confirmPassword "Anush1234"
+    Given an inactive client exists for the registration API
+    When a guest registers using the inactive client's username in uppercase and a unique email
     Then registration API response status should be 409
     And registration API response success should be false
     And registration API response error for "username" should be "Username is already taken"
