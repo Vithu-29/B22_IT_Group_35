@@ -4,6 +4,7 @@ import io.cucumber.java.After;
 import io.cucumber.java.en.*;
 import io.restassured.response.Response;
 import utils.ApiAuthHelper;
+import utils.CategoryTestData;
 
 import java.util.*;
 
@@ -35,52 +36,14 @@ public class CategoryApiSteps {
 
     @Given("a main category {string} exists")
     public void ensureMainCategoryExists(String name) {
+        CategoryTestData.deleteMain(name);
         Integer id = createCategory(name, null);
         categoryIds.put(name, id);
     }
 
     @Given("no main category named {string} exists")
     public void ensureMainCategoryDoesNotExist(String name) {
-        Response listRes = given()
-                .spec(ApiAuthHelper.adminSpec())
-                .queryParam("page", 1)
-                .queryParam("size", 100)
-                .when()
-                .get(CATEGORIES_PATH);
-
-        List<Map<String, Object>> items =
-                listRes.jsonPath().getList("data.content");
-        if (items == null) {
-            return;
-        }
-
-        Integer targetParentId = null;
-        for (Map<String, Object> item : items) {
-            if (name.equalsIgnoreCase((String) item.get("name")) && item.get("parentId") == null) {
-                targetParentId = (Integer) item.get("id");
-                break;
-            }
-        }
-        if (targetParentId == null) {
-            return;
-        }
-
-        // Delete any child categories first
-        for (Map<String, Object> item : items) {
-            if (targetParentId.equals(item.get("parentId"))) {
-                Integer childId = (Integer) item.get("id");
-                given()
-                        .spec(ApiAuthHelper.adminSpec())
-                        .when()
-                        .delete(CATEGORIES_PATH + "/" + childId);
-            }
-        }
-
-        // Now delete the main category
-        given()
-                .spec(ApiAuthHelper.adminSpec())
-                .when()
-                .delete(CATEGORIES_PATH + "/" + targetParentId);
+        CategoryTestData.deleteMain(name);
     }
 
     @Given("a sub-category {string} exists under {string}")
@@ -287,6 +250,34 @@ public class CategoryApiSteps {
     @Then("the response data field should be omitted")
     public void verifyDataOmitted() {
         assertNull("Expected data field to be omitted or null", response.jsonPath().get("data"));
+    }
+
+    @Then("{string} should have exactly one sub-category named {string}")
+    public void verifyOneSubCategory(String parentName, String childName) {
+        Integer parentId = categoryIds.get(parentName);
+        long count = CategoryTestData.all().stream()
+                .filter(c -> parentId.equals(c.get("parentId")))
+                .filter(c -> childName.equalsIgnoreCase((String) c.get("name")))
+                .count();
+        assertEquals(1, count);
+    }
+
+    @Then("the main categories response should contain only {string}")
+    public void verifyOnlyMainCategory(String name) {
+        assertEquals("Needs a database with no other main categories",
+                List.of(name), response.jsonPath().getList("data.name"));
+    }
+
+    @Then("the returned category ID should be that of {string}")
+    public void verifyReturnedId(String originalName) {
+        response.then().body("data.id", equalTo(categoryIds.get(originalName)));
+    }
+
+    @Then("category {string} should still exist")
+    public void verifyStillExists(String name) {
+        given().spec(ApiAuthHelper.adminSpec())
+                .when().get(CATEGORIES_PATH + "/" + categoryIds.get(name))
+                .then().statusCode(200);
     }
 
     private Integer createCategory(String name, Integer parentId) {

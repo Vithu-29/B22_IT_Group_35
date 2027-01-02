@@ -7,12 +7,14 @@ import org.openqa.selenium.WebDriver;
 import pages.AdminLoginPage;
 import pages.CategoryPage;
 import utils.ApiAuthHelper;
+import utils.CategoryTestData;
 import utils.DriverFactory;
 import io.cucumber.java.Scenario;
 import org.openqa.selenium.OutputType;
 import org.openqa.selenium.TakesScreenshot;
 
 import java.util.*;
+import java.util.stream.Collectors;
 
 import static io.restassured.RestAssured.given;
 import static org.junit.Assert.*;
@@ -27,6 +29,7 @@ public class CategoryUiSteps {
     private final List<Integer> cleanupIds = new ArrayList<>();
     private static final String PLANTS_PATH = "/api/admin/plants";
     private final List<Integer> cleanupPlantIds = new ArrayList<>();
+    private Set<Object> idsBeforeForm;
 
     @After("@category-ui")
     public void tearDown(Scenario scenario) {
@@ -41,6 +44,15 @@ public class CategoryUiSteps {
                     .when().delete(PLANTS_PATH + "/" + cleanupPlantIds.get(i));
         }
         cleanupPlantIds.clear();
+
+        // Remove categories created through the Add form, before their seeded parents
+        if (idsBeforeForm != null) {
+            CategoryTestData.all().stream()
+                    .map(c -> c.get("id"))
+                    .filter(id -> !idsBeforeForm.contains(id))
+                    .forEach(CategoryTestData::deleteById);
+            idsBeforeForm = null;
+        }
 
         // 2. Delete seeded categories (children before parents)
         for (int i = cleanupIds.size() - 1; i >= 0; i--) {
@@ -61,50 +73,13 @@ public class CategoryUiSteps {
 
     @Given("via API no main category named {string} exists")
     public void deleteMainCategoryIfPresent(String name) {
-        Response res = given().spec(ApiAuthHelper.adminSpec())
-                .queryParam("page", 1).queryParam("size", 100)
-                .when().get(CATEGORIES_PATH);
-        List<Map<String, Object>> items =
-                res.jsonPath().getList("data.content");
-        if (items == null) return;
-        for (Map<String, Object> item : items) {
-            if (name.equalsIgnoreCase((String) item.get("name")) && item.get("parentId") == null) {
-                given().spec(ApiAuthHelper.adminSpec())
-                        .when().delete(CATEGORIES_PATH + "/" + item.get("id"));
-            }
-        }
+        CategoryTestData.deleteMain(name);
     }
 
     @Given("via API a main category {string} exists")
     public void seedMainCategory(String name) {
-        deleteMainCategoryAndChildrenIfPresent(name);
+        CategoryTestData.deleteMain(name);
         seededIds.put(name, createViaApi(name, null));
-    }
-
-    private void deleteMainCategoryAndChildrenIfPresent(String name) {
-        Response res = given().spec(ApiAuthHelper.adminSpec())
-                .queryParam("page", 1).queryParam("size", 100)
-                .when().get(CATEGORIES_PATH);
-        List<Map<String, Object>> items = res.jsonPath().getList("data.content");
-        if (items == null) return;
-
-        Integer targetParentId = null;
-        for (Map<String, Object> item : items) {
-            if (name.equalsIgnoreCase((String) item.get("name")) && item.get("parentId") == null) {
-                targetParentId = (Integer) item.get("id");
-                break;
-            }
-        }
-        if (targetParentId == null) return;
-
-        for (Map<String, Object> item : items) {
-            if (targetParentId.equals(item.get("parentId"))) {
-                given().spec(ApiAuthHelper.adminSpec())
-                        .when().delete(CATEGORIES_PATH + "/" + item.get("id"));
-            }
-        }
-        given().spec(ApiAuthHelper.adminSpec())
-                .when().delete(CATEGORIES_PATH + "/" + targetParentId);
     }
 
     @Given("via API a sub-category {string} exists under {string}")
@@ -116,7 +91,11 @@ public class CategoryUiSteps {
 
     @Given("via API a sub-category {string} under {string} has {int} plants")
     public void seedSubCategoryWithPlants(String subName, String parentName, int plantCount) {
-        deleteMainCategoryAndChildrenIfPresent(parentName);
+        // Remove plants left behind by an interrupted run, then their categories
+        for (int i = 1; i <= plantCount; i++) {
+            deletePlantIfPresent("AutoPlant" + i);
+        }
+        CategoryTestData.deleteMain(parentName);
         int parentId = createViaApi(parentName, null);
         int subId = createViaApi(subName, parentId);
         seededIds.put(parentName, parentId);
@@ -151,6 +130,9 @@ public class CategoryUiSteps {
 
     @When("admin opens the Add Category form")
     public void openAddForm() {
+        idsBeforeForm = CategoryTestData.all().stream()
+                .map(c -> c.get("id"))
+                .collect(Collectors.toSet());
         categoryPage.openAddForm();
     }
 
@@ -221,8 +203,7 @@ public class CategoryUiSteps {
 
     @Then("the browser should return to {string}")
     public void verifyUrlContains(String expectedPath) {
-        assertTrue("Expected URL to contain " + expectedPath + " but was " + categoryPage.getCurrentUrl(),
-                categoryPage.getCurrentUrl().contains(expectedPath));
+        categoryPage.waitForUrl(expectedPath);
     }
 
     @Then("the page should display {string}")
@@ -275,6 +256,79 @@ public class CategoryUiSteps {
         categoryPage.waitForText(expectedText);
         assertTrue("Expected dialog text: " + expectedText,
                 categoryPage.getPageText().contains(expectedText));
+    }
+
+    @Then("the category {string} should be listed with parent {string}")
+    public void verifyListedWithParent(String name, String parent) {
+        categoryPage.search(name);
+        List<String> parents = categoryPage.getRowCells().stream()
+                .filter(cells -> cells.get(1).equals(name))
+                .map(cells -> cells.get(2))
+                .collect(Collectors.toList());
+        assertEquals("Parent column for " + name, List.of(parent), parents);
+    }
+
+    @Then("every listed category should have parent {string}")
+    public void verifyEveryRowParent(String parent) {
+        List<List<String>> rows = categoryPage.getRowCells();
+        assertFalse("No rows listed", rows.isEmpty());
+        rows.forEach(cells -> assertEquals("Parent of " + cells.get(1), parent, cells.get(2)));
+    }
+
+    @Then("main categories should be listed before sub-categories")
+    public void verifyMainCategoriesFirst() {
+        boolean seenSubCategory = false;
+        for (List<String> cells : categoryPage.getRowCells()) {
+            if (cells.get(2).equals("\u2014")) {
+                assertFalse("Main category listed after a sub-category: " + cells.get(1), seenSubCategory);
+            } else {
+                seenSubCategory = true;
+            }
+        }
+    }
+
+    @Then("the Parent header should show ascending order")
+    public void verifyParentHeaderAscending() {
+        assertEquals("ascending", categoryPage.getParentSortState());
+    }
+
+    @Then("the name field should show the error {string}")
+    public void verifyNameError(String message) {
+        assertEquals(message, categoryPage.getNameError());
+        assertTrue("Error should be below the field", categoryPage.isNameErrorBelowField());
+        assertTrue("Form should stay open",
+                categoryPage.getCurrentUrl().endsWith("/admin/categories/add"));
+    }
+
+    @Then("no category should have been created")
+    public void verifyNothingCreated() {
+        assertEquals(idsBeforeForm.size(), CategoryTestData.all().size());
+    }
+
+    @Then("{string} should still have exactly one child named {string}")
+    public void verifyOneChild(String parent, String child) {
+        long count = CategoryTestData.all().stream()
+                .filter(c -> seededIds.get(parent).equals(c.get("parentId")))
+                .filter(c -> child.equalsIgnoreCase((String) c.get("name")))
+                .count();
+        assertEquals(1, count);
+    }
+
+    @Then("the parent dropdown should list only {string} and {string}")
+    public void verifyDropdownExact(String first, String second) {
+        assertEquals(List.of(first, second), categoryPage.getParentDropdownOptions());
+    }
+
+    private void deletePlantIfPresent(String name) {
+        Response res = given().spec(ApiAuthHelper.adminSpec())
+                .queryParam("page", 1).queryParam("size", 100)
+                .when().get(PLANTS_PATH);
+        List<Map<String, Object>> plants = res.jsonPath().getList("data.content");
+        for (Map<String, Object> plant : plants) {
+            if (name.equalsIgnoreCase((String) plant.get("name"))) {
+                given().spec(ApiAuthHelper.adminSpec()).when().delete(PLANTS_PATH + "/" + plant.get("id"));
+            }
+        }
     }
 
     private Integer createViaApi(String name, Integer parentId) {

@@ -21,9 +21,11 @@ public class CategoryPage {
     private final By addCategoryButton = By.xpath("//a[contains(.,'Add Category')] | //button[contains(.,'Add Category')]");
     private final By searchInput = By.cssSelector("input[type='search'], input[name='search'], input[placeholder*='Search' i]");
     private final By searchButton = By.xpath("//button[contains(.,'Search')]");
-    private final By parentFilterSelect = By.cssSelector("select[name='parentId'], select#parentFilter, select");
-    private final By parentColumnHeader = By.xpath("//th[contains(.,'Parent')]");
+    private final By parentFilterSelect = By.cssSelector("#filter-form select#parentId");
+    private final By parentColumnHeader = By.cssSelector("th[data-sort='parent']");
+    private final By parentSortButton = By.cssSelector("th[data-sort='parent'] button");
     private final By tableRows = By.cssSelector("table tbody tr");
+    private final By nameError = By.id("name-error");
 
     // Add / Edit form
     private final By nameInput = By.cssSelector("input[name='name'], input#name");
@@ -42,6 +44,7 @@ public class CategoryPage {
     public void openList() {
         driver.get(Config.getBaseUrl() + "/admin/categories");
         wait.until(ExpectedConditions.urlContains("/admin/categories"));
+        waitForTable();
     }
 
     public void openAddForm() {
@@ -52,6 +55,8 @@ public class CategoryPage {
     public void openEditForm(int id) {
         driver.get(Config.getBaseUrl() + "/admin/categories/edit/" + id);
         wait.until(ExpectedConditions.visibilityOfElementLocated(nameInput));
+        // The saved name is filled in after the page loads; wait before typing over it.
+        wait.until(d -> !d.findElement(nameInput).getAttribute("value").isEmpty());
     }
 
     public void clickAddCategory() {
@@ -90,26 +95,74 @@ public class CategoryPage {
 
     public void clickCancel() {
         wait.until(ExpectedConditions.elementToBeClickable(cancelButton)).click();
-        wait.until(ExpectedConditions.urlContains("/admin/categories"));
     }
 
     public void filterByParent(String parentName) {
-        Select select = new Select(wait.until(ExpectedConditions.visibilityOfElementLocated(parentFilterSelect)));
-        select.selectByVisibleText(parentName);
+        reloadTable(() -> new Select(driver.findElement(parentFilterSelect)).selectByVisibleText(parentName));
     }
 
     public void clickParentColumnHeader() {
-        wait.until(ExpectedConditions.elementToBeClickable(parentColumnHeader)).click();
+        reloadTable(() -> wait.until(ExpectedConditions.elementToBeClickable(parentSortButton)).click());
     }
 
     public void search(String query) {
-        WebElement input = wait.until(ExpectedConditions.visibilityOfElementLocated(searchInput));
-        input.clear();
-        input.sendKeys(query);
-        driver.findElement(searchButton).click();
+        reloadTable(() -> {
+            WebElement input = wait.until(ExpectedConditions.visibilityOfElementLocated(searchInput));
+            input.clear();
+            input.sendKeys(query);
+            driver.findElement(searchButton).click();
+        });
+    }
+
+    /** Waits until the list has finished its first load. */
+    private void waitForTable() {
+        wait.until(ExpectedConditions.visibilityOfElementLocated(tableRows));
+        wait.until(d -> !d.findElement(By.cssSelector("table tbody")).getText().contains("Loading"));
+    }
+
+    /** Runs an action that redraws the table and waits for the new rows. */
+    private void reloadTable(Runnable action) {
+        waitForTable();
+        WebElement oldRow = driver.findElement(tableRows);
+        action.run();
+        wait.until(ExpectedConditions.stalenessOf(oldRow));
+        waitForTable();
+    }
+
+    public void waitForUrl(String path) {
+        wait.until(ExpectedConditions.urlToBe(Config.getBaseUrl() + path));
+    }
+
+    /** Cells (ID, Name, Parent, Actions) of every data row. */
+    public List<List<String>> getRowCells() {
+        waitForTable();
+        return driver.findElements(tableRows).stream()
+                .map(row -> row.findElements(By.tagName("td")).stream()
+                        .map(cell -> cell.getText().trim())
+                        .collect(Collectors.toList()))
+                .filter(cells -> cells.size() > 1)
+                .collect(Collectors.toList());
+    }
+
+    public String getParentSortState() {
+        return driver.findElement(parentColumnHeader).getAttribute("aria-sort");
+    }
+
+    public String getNameError() {
+        return wait.until(ExpectedConditions.visibilityOfElementLocated(nameError)).getText().trim();
+    }
+
+    public boolean isNameErrorBelowField() {
+        return driver.findElement(nameError).getLocation().getY()
+                > driver.findElement(nameInput).getLocation().getY();
     }
 
     public void clickDeleteOnRow(String categoryName) {
+        waitForTable();
+        // The list shows 10 rows per page, so search if the row is on a later page.
+        if (getRowCells().stream().noneMatch(cells -> cells.get(1).equals(categoryName))) {
+            search(categoryName);
+        }
         By deleteBtn = By.xpath("//tr[td[normalize-space()='" + categoryName + "']]//button[contains(.,'Delete')] | "
                 + "//tr[td[normalize-space()='" + categoryName + "']]//a[contains(.,'Delete')]");
         wait.until(ExpectedConditions.elementToBeClickable(deleteBtn)).click();
@@ -130,6 +183,7 @@ public class CategoryPage {
     }
 
     public List<String> getVisibleRowTexts() {
+        waitForTable();
         for (int attempt = 0; attempt < 3; attempt++) {
             try {
                 return driver.findElements(tableRows).stream()

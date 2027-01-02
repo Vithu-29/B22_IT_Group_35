@@ -14,7 +14,7 @@ pipeline {
         }
         stage('Run Automated Tests') {
             steps {
-                bat 'mvn clean test -Dheadless=true -Dcucumber.filter.tags="not @manual-empty-sales and not @manual-db-dates and not @manual-client-purchase and not @manual-inactive-user and not @manual-new-client"'
+                bat 'mvn clean test -Dheadless=true'
             }
         }
     }
