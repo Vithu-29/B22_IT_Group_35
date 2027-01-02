@@ -51,6 +51,7 @@ Feature: Admin Category Management API
     Then the API response status should be 409
     And the response success should be false
     And the response body should contain "Category name already exists"
+    And "Indoor" should have exactly one sub-category named "Herbs"
 
   @CAT-API-007
   Scenario: Allow the same child name under another parent
@@ -85,7 +86,7 @@ Feature: Admin Category Management API
     Then the API response status should be 200
     And the response success should be true
     And the response message should be "Main categories retrieved successfully"
-    And the main categories response should include "Indoor" and exclude "Trees" and "Fern"
+    And the main categories response should contain only "Indoor"
 
   @CAT-API-010
   Scenario: Rename a category without changing its parent
@@ -96,6 +97,7 @@ Feature: Admin Category Management API
     And the response success should be true
     And the response message should be "Category updated successfully"
     And the created category name should be "Leaves" with parent "Patio"
+    And the returned category ID should be that of "Leaf"
 
   @CAT-API-011
   Scenario: Look up a category that does not exist
@@ -112,6 +114,7 @@ Feature: Admin Category Management API
     Then the API response status should be 409
     And the response success should be false
     And the response message should be "Category cannot be deleted because it has 1 sub-category."
+    And category "Trees" should still exist
 
   @CAT-API-013
   Scenario: Delete a category with no dependants

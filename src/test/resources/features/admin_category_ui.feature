@@ -18,7 +18,7 @@ Feature: Admin Category Management UI
     And admin clicks Save
     Then the browser should return to "/admin/categories"
     And the page should display "Category created successfully"
-    And the category list should contain "Ivy"
+    And the category "Ivy" should be listed with parent "—"
 
   @CAT-UI-003
   Scenario: Save a name at the ten-character maximum
@@ -28,20 +28,22 @@ Feature: Admin Category Management UI
     And admin clicks Save
     Then the browser should return to "/admin/categories"
     And the page should display "Category created successfully"
-    And the category list should contain "Wildflower"
+    And the category "Wildflower" should be listed with parent "Garden"
 
   @CAT-UI-004
   Scenario: Display the required-name error below the field
     When admin opens the Add Category form
     And admin leaves category name empty and clicks Save
-    Then the page should display "Category name is required"
+    Then the name field should show the error "Category name is required"
+    And no category should have been created
 
   @CAT-UI-005
   Scenario: Validate length after trimming spaces
     When admin opens the Add Category form
     And admin enters category name " AB " and leaves parent as none
     And admin clicks Save
-    Then the page should display "Category name must be between 3 and 10 characters"
+    Then the name field should show the error "Category name must be between 3 and 10 characters"
+    And no category should have been created
 
   @CAT-UI-006
   Scenario: Show a duplicate-name error within one parent
@@ -50,7 +52,8 @@ Feature: Admin Category Management UI
     When admin opens the Add Category form
     And admin enters category name "ROSES" and selects parent "Garden"
     And admin clicks Save
-    Then the page should display "Category name already exists"
+    Then the name field should show the error "Category name already exists"
+    And "Garden" should still have exactly one child named "Roses"
 
   @CAT-UI-007
   Scenario: Filter the list to one parent
@@ -64,16 +67,19 @@ Feature: Admin Category Management UI
     Then the category list should contain "Bulbs"
     And the category list should contain "Herbs"
     And the category list should not contain "Pots"
+    And every listed category should have parent "Garden"
 
   @CAT-UI-008
   Scenario: Sort by parent name in ascending order
     Given via API a main category "Garden" exists
     And via API a main category "Patio" exists
-    And via API a sub-category "Seeds" exists under "Garden"
     And via API a sub-category "Vines" exists under "Patio"
+    And via API a sub-category "Seeds" exists under "Garden"
     When admin navigates to the categories page
     And admin clicks the Parent column header
     Then "Seeds" should appear before "Vines" in the category list
+    And main categories should be listed before sub-categories
+    And the Parent header should show ascending order
 
   @CAT-UI-009
   Scenario: Find categories using part of a name
@@ -97,8 +103,7 @@ Feature: Admin Category Management UI
     And via API a main category "Patio" exists
     And via API a sub-category "Fern" exists under "Patio"
     When admin opens the Edit form for category "Garden"
-    Then the parent dropdown should contain "None (main category)" and "Patio"
-    And the parent dropdown should not contain "Garden" or "Fern"
+    Then the parent dropdown should list only "None (main category)" and "Patio"
 
   @CAT-UI-012
   Scenario: Save a category rename from Edit
