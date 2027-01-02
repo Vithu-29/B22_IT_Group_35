@@ -8,6 +8,9 @@ import pages.AdminLoginPage;
 import pages.CategoryPage;
 import utils.ApiAuthHelper;
 import utils.DriverFactory;
+import io.cucumber.java.Scenario;
+import org.openqa.selenium.OutputType;
+import org.openqa.selenium.TakesScreenshot;
 
 import java.util.*;
 
@@ -26,7 +29,12 @@ public class CategoryUiSteps {
     private final List<Integer> cleanupPlantIds = new ArrayList<>();
 
     @After("@category-ui")
-    public void tearDown() {
+    public void tearDown(Scenario scenario) {
+        if (scenario.isFailed() && driver instanceof TakesScreenshot) {
+            byte[] screenshot = ((TakesScreenshot) driver).getScreenshotAs(OutputType.BYTES);
+            scenario.attach(screenshot, "image/png", "Failure Screenshot");
+        }
+
         // 1. Delete seeded plants first so sub-categories can be removed cleanly
         for (int i = cleanupPlantIds.size() - 1; i >= 0; i--) {
             given().spec(ApiAuthHelper.adminSpec())

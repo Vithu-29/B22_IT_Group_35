@@ -9,7 +9,7 @@ import org.junit.runner.RunWith;
         features = "src/test/resources/features",
         glue = "stepdefinitions",
         tags = "@category and not @empty-db",
-        plugin = {"pretty", "html:target/cucumber-category-report.html"}
+        plugin = {"pretty", "html:target/cucumber-category-report.html", "io.qameta.allure.cucumber7jvm.AllureCucumber7Jvm"}
 )
 public class CategoryTestRunner {
 }

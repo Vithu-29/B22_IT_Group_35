@@ -8,6 +8,9 @@ import org.openqa.selenium.WebDriver;
 import pages.RegistrationPage;
 import utils.Config;
 import utils.DriverFactory;
+import io.cucumber.java.Scenario;
+import org.openqa.selenium.OutputType;
+import org.openqa.selenium.TakesScreenshot;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -35,7 +38,11 @@ public class RegistrationUiSteps {
     }
 
     @After("@registration-ui")
-    public void tearDown() {
+    public void tearDown(Scenario scenario) {
+        if (scenario.isFailed() && driver instanceof TakesScreenshot) {
+            byte[] screenshot = ((TakesScreenshot) driver).getScreenshotAs(OutputType.BYTES);
+            scenario.attach(screenshot, "image/png", "Failure Screenshot");
+        }
         DriverFactory.quitDriver();
         driver = null;
         registrationPage = null;

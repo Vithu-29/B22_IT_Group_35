@@ -8,6 +8,9 @@ import pages.AdminLoginPage;
 import pages.PlantPage;
 import utils.ApiAuthHelper;
 import utils.DriverFactory;
+import io.cucumber.java.Scenario;
+import org.openqa.selenium.OutputType;
+import org.openqa.selenium.TakesScreenshot;
 
 import java.util.*;
 
@@ -27,7 +30,11 @@ public class PlantUiSteps {
     private final List<Integer> cleanupCategoryIds = new ArrayList<>();
 
     @After("@plant-ui")
-    public void tearDown() {
+    public void tearDown(Scenario scenario) {
+        if (scenario.isFailed() && driver instanceof TakesScreenshot) {
+            byte[] screenshot = ((TakesScreenshot) driver).getScreenshotAs(OutputType.BYTES);
+            scenario.attach(screenshot, "image/png", "Failure Screenshot");
+        }
         for (int i = cleanupPlantIds.size() - 1; i >= 0; i--) {
             given().spec(ApiAuthHelper.adminSpec())
                     .when().delete(PLANTS_PATH + "/" + cleanupPlantIds.get(i));
