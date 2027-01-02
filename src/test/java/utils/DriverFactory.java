@@ -19,12 +19,15 @@ public final class DriverFactory {
     public static WebDriver getDriver() {
         if (DRIVER_THREAD_LOCAL.get() == null) {
             ChromeOptions options = new ChromeOptions();
-            if (Config.isHeadless()) {
+            boolean headless = Config.isHeadless()
+                    || Boolean.parseBoolean(System.getProperty("headless", "false"));
+
+            if (headless) {
                 options.addArguments("--headless=new", "--window-size=1920,1080");
             } else {
                 options.addArguments("--start-maximized");
             }
-            options.addArguments("--disable-gpu", "--no-sandbox");
+            options.addArguments("--disable-gpu", "--no-sandbox", "--disable-dev-shm-usage");
 
             DRIVER_THREAD_LOCAL.set(new ChromeDriver(options));
         }
