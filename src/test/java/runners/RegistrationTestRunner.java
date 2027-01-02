@@ -8,7 +8,7 @@ import org.junit.runner.RunWith;
 @CucumberOptions(
         features = "src/test/resources/features",
         glue = "stepdefinitions",
-        tags = "@registration and not @manual-inactive-user",
+        tags = "@registration",
         plugin = {"pretty", "html:target/cucumber-registration-report.html","io.qameta.allure.cucumber7jvm.AllureCucumber7Jvm"}
 )
 public class RegistrationTestRunner {

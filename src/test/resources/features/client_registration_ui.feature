@@ -7,16 +7,18 @@ Feature: Client Registration UI
     And the guest submits valid unique registration details with fullName "Anush Thambimuthu", password "Anush1234"
     Then the registration browser should navigate to "/client/login"
     And the registration page should display "Registration successful. Please log in."
+    And the new client should not be signed in
 
   @ACC-UI-002
   Scenario: Show all required registration errors
     When a guest opens the client registration page
     And the guest submits the empty registration form
-    Then the registration page should display "Full name is required"
-    And the registration page should display "Email is required"
-    And the registration page should display "Username is required"
-    And the registration page should display "Password is required"
-    And the registration page should display "Please confirm your password"
+    Then registration field "fullName" should show the error "Full name is required"
+    And registration field "email" should show the error "Email is required"
+    And registration field "username" should show the error "Username is required"
+    And registration field "password" should show the error "Password is required"
+    And registration field "confirmPassword" should show the error "Please confirm your password"
+    And the registration browser should remain on "/client/register"
 
   @ACC-UI-003
   Scenario: Mask both registration password fields
@@ -29,21 +31,24 @@ Feature: Client Registration UI
     When a guest opens the client registration page
     And the guest fills registration with fullName "Anush Thambimuthu", unique email, username "Anu", password "Anush1234", confirmPassword "Anush1234"
     And the guest clicks Submit on the registration form
-    Then the registration page should display "Username must be between 4 and 20 characters"
+    Then registration field "username" should show the error "Username must be between 4 and 20 characters"
+    And the registration browser should remain on "/client/register"
 
   @ACC-UI-005
   Scenario: Reject a long email before testing its format
     When a guest opens the client registration page
     And the guest fills registration with a 101-character invalid email
     And the guest clicks Submit on the registration form
-    Then the registration page should display "Email must not exceed 100 characters"
+    Then registration field "email" should show the error "Email must not exceed 100 characters"
+    And the registration browser should remain on "/client/register"
 
   @ACC-UI-006
   Scenario: Keep spaces significant in password confirmation
     When a guest opens the client registration page
     And the guest fills registration with fullName "Anush Thambimuthu", unique email, unique username, password "Anush1234", confirmPassword "Anush1234 "
     And the guest clicks Submit on the registration form
-    Then the registration page should display "Passwords do not match"
+    Then registration field "confirmPassword" should show the error "Passwords do not match"
+    And the registration browser should remain on "/client/register"
 
   @ACC-UI-007
   Scenario: Accept a two-character full name
@@ -62,15 +67,17 @@ Feature: Client Registration UI
     When a guest opens the client registration page
     And the guest fills registration with fullName "Anush Thambimuthu", email "anush24.gmail.com", unique username, password "Anush1234", confirmPassword "Anush1234"
     And the guest clicks Submit on the registration form
-    Then the registration page should display "Please enter a valid email address"
+    Then registration field "email" should show the error "Please enter a valid email address"
     And the registration browser should remain on "/client/register"
 
-  @ACC-UI-010 @manual-inactive-user
+  @ACC-UI-010
   Scenario: Reject an email reserved by an inactive account
+    Given an inactive client exists for the registration page
     When a guest opens the client registration page
-    And the guest fills registration with fullName "Anush Thambimuthu", email "anush24@gmail.com", unique username, password "Anush1234", confirmPassword "Anush1234"
+    And the guest fills registration with the inactive client's email
     And the guest clicks Submit on the registration form
-    Then the registration page should display "Email is already registered"
+    Then registration field "email" should show the error "Email is already registered"
+    And the registration browser should remain on "/client/register"
 
   @ACC-UI-011
   Scenario: Allow an underscore in a four-character username
@@ -84,7 +91,8 @@ Feature: Client Registration UI
     When a guest opens the client registration page
     And the guest fills registration with fullName "Anush Thambimuthu", unique email, username "ADMIN", password "Anush1234", confirmPassword "Anush1234"
     And the guest clicks Submit on the registration form
-    Then the registration page should display "Username is already taken"
+    Then registration field "username" should show the error "Username is already taken"
+    And the registration browser should remain on "/client/register"
 
   @ACC-UI-013
   Scenario: Accept an eight-character password
@@ -97,11 +105,13 @@ Feature: Client Registration UI
     When a guest opens the client registration page
     And the guest fills registration with fullName "Anush Thambimuthu", unique email, unique username, password "Anush1234567890123456", confirmPassword "Anush1234567890123456"
     And the guest clicks Submit on the registration form
-    Then the registration page should display "Password must be between 8 and 20 characters"
+    Then registration field "password" should show the error "Password must be between 8 and 20 characters"
+    And the registration browser should remain on "/client/register"
 
   @ACC-UI-015
   Scenario: Show the missing-uppercase error
     When a guest opens the client registration page
     And the guest fills registration with fullName "Anush Thambimuthu", unique email, unique username, password "anush1234", confirmPassword "anush1234"
     And the guest clicks Submit on the registration form
-    Then the registration page should display "Password must contain at least one uppercase letter, one lowercase letter and one number"
+    Then registration field "password" should show the error "Password must contain at least one uppercase letter, one lowercase letter and one number"
+    And the registration browser should remain on "/client/register"

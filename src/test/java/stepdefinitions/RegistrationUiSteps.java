@@ -2,29 +2,25 @@ package stepdefinitions;
 
 import io.cucumber.java.After;
 import io.cucumber.java.en.*;
-import io.restassured.http.ContentType;
-import io.restassured.response.Response;
 import org.openqa.selenium.WebDriver;
 import pages.RegistrationPage;
 import utils.Config;
 import utils.DriverFactory;
+import utils.RegistrationData;
 import io.cucumber.java.Scenario;
 import org.openqa.selenium.OutputType;
 import org.openqa.selenium.TakesScreenshot;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 
-import static io.restassured.RestAssured.given;
 import static org.junit.Assert.*;
 
 public class RegistrationUiSteps {
 
-    private static final String REGISTER_API = "/api/client/public/auth/register";
-
     private WebDriver driver;
     private RegistrationPage registrationPage;
+    private RegistrationData.Client inactiveClient;
 
     private String uniqueSuffix(int len) {
         return UUID.randomUUID().toString().replace("-", "").substring(0, len);
@@ -55,33 +51,33 @@ public class RegistrationUiSteps {
         String username = "anush_" + s;
         String email = "anush_" + s + "@gmail.com";
 
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("fullName", "Anush Thambimuthu");
-        body.put("email", email);
-        body.put("username", username);
-        body.put("password", "Anush1234");
-        body.put("confirmPassword", "Anush1234");
+        // Register through the form: an account registered by a direct API call cannot log in
+        // while the app's training bug B-01 is on.
+        registrationPage.openRegisterPage();
+        registrationPage.enterFullName("Anush Thambimuthu");
+        registrationPage.enterEmail(email);
+        registrationPage.enterUsername(username);
+        registrationPage.enterPassword("Anush1234");
+        registrationPage.enterConfirmPassword("Anush1234");
+        registrationPage.clickSubmit();
+        registrationPage.waitForUrl("/client/login");
 
-        Response res = given()
-                .baseUri(Config.getBaseUrl())
-                .contentType(ContentType.JSON)
-                .body(body)
-                .when()
-                .post(REGISTER_API);
-        res.then().statusCode(201);
+        registrationPage.loginAsClient(username, "Anush1234");
+    }
 
-        String createdUsername = res.jsonPath().getString("data.username");
+    @Given("an inactive client exists for the registration page")
+    public void seedInactiveClient() {
+        inactiveClient = RegistrationData.createInactiveClient();
+    }
 
-// Quick sanity check: can the API itself log in with this newly created user?
-        Response loginCheck = given()
-                .baseUri(Config.getBaseUrl())
-                .contentType(ContentType.JSON)
-                .body(Map.of("username", createdUsername, "password", "Anush1234"))
-                .when()
-                .post("/api/client/public/auth/login");
-        System.out.println("API LOGIN CHECK (" + loginCheck.statusCode() + "): " + loginCheck.asString());
-
-        registrationPage.loginAsClient(createdUsername, "Anush1234");
+    @When("the guest fills registration with the inactive client's email")
+    public void fillWithInactiveEmail() {
+        String s = uniqueSuffix(6);
+        registrationPage.enterFullName("Anush Thambimuthu");
+        registrationPage.enterEmail(inactiveClient.email());
+        registrationPage.enterUsername("anush_" + s);
+        registrationPage.enterPassword("Anush1234");
+        registrationPage.enterConfirmPassword("Anush1234");
     }
 
     @When("a guest opens the client registration page")
@@ -165,8 +161,9 @@ public class RegistrationUiSteps {
     @When("the guest fills registration with a unique 4-character underscore username")
     public void fillWithFourCharUnderscoreUsername() {
         String s = uniqueSuffix(6);
-        String twoChars = s.substring(0, 2);
-        String username = twoChars + "_" + s.charAt(2); // e.g., a1_b (4 chars with underscore)
+        // three random letters/digits around an underscore, e.g. k7_q, so reruns rarely collide
+        String random = Integer.toString(ThreadLocalRandom.current().nextInt(36 * 36, 36 * 36 * 36), 36);
+        String username = random.substring(0, 2) + "_" + random.charAt(2);
         registrationPage.enterFullName("Anush Thambimuthu");
         registrationPage.enterEmail("anush_" + s + "@gmail.com");
         registrationPage.enterUsername(username);
@@ -181,15 +178,24 @@ public class RegistrationUiSteps {
 
     @Then("the registration browser should navigate to {string}")
     public void verifyNavigatedTo(String expectedPath) {
-        registrationPage.waitForUrlContains(expectedPath);
-        assertTrue("Expected URL to contain " + expectedPath + " but was " + registrationPage.getCurrentUrl(),
-                registrationPage.getCurrentUrl().contains(expectedPath));
+        registrationPage.waitForUrl(expectedPath);
     }
 
     @Then("the registration browser should remain on {string}")
     public void verifyRemainsOn(String expectedPath) {
-        assertTrue("Expected URL to remain on " + expectedPath + " but was " + registrationPage.getCurrentUrl(),
-                registrationPage.getCurrentUrl().contains(expectedPath));
+        assertEquals(Config.getBaseUrl() + expectedPath, registrationPage.getCurrentUrl());
+    }
+
+    @Then("registration field {string} should show the error {string}")
+    public void verifyFieldError(String field, String expectedMessage) {
+        assertEquals(expectedMessage, registrationPage.getFieldError(field));
+        assertTrue("Error should be below the " + field + " field", registrationPage.isFieldErrorBelowInput(field));
+        assertTrue("Error for " + field + " should be red", registrationPage.isFieldErrorRed(field));
+    }
+
+    @Then("the new client should not be signed in")
+    public void verifyNoClientSession() {
+        assertNull(registrationPage.getStoredClientSession());
     }
 
     @Then("the registration page should display {string}")

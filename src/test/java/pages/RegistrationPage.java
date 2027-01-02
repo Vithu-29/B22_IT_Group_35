@@ -128,8 +128,30 @@ public class RegistrationPage {
         return wait.until(ExpectedConditions.visibilityOfElementLocated(confirmPasswordInput)).getAttribute("type");
     }
 
-    public void waitForUrlContains(String expectedPath) {
-        wait.until(ExpectedConditions.urlContains(expectedPath));
+    public void waitForUrl(String path) {
+        wait.until(ExpectedConditions.urlToBe(Config.getBaseUrl() + path));
+    }
+
+    private WebElement fieldError(String field) {
+        return wait.until(ExpectedConditions.visibilityOfElementLocated(By.id(field + "-error")));
+    }
+
+    public String getFieldError(String field) {
+        return fieldError(field).getText().trim();
+    }
+
+    public boolean isFieldErrorBelowInput(String field) {
+        return fieldError(field).getLocation().getY() > driver.findElement(By.id(field)).getLocation().getY();
+    }
+
+    public boolean isFieldErrorRed(String field) {
+        // Chrome reports the colour as rgba(r, g, b, a)
+        String[] rgb = fieldError(field).getCssValue("color").replaceAll("[^0-9,.]", "").split(",");
+        return Integer.parseInt(rgb[0]) > 150 && Integer.parseInt(rgb[1]) < 100;
+    }
+
+    public Object getStoredClientSession() {
+        return ((JavascriptExecutor) driver).executeScript("return window.localStorage.getItem('qa.client.session');");
     }
 
     public void waitForText(String expectedText) {
