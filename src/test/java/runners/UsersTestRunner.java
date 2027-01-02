@@ -9,7 +9,7 @@ import org.junit.runner.RunWith;
         features = "src/test/resources/features",
         glue = "stepdefinitions",
         tags = "@users and not @manual-empty-sales and not @manual-client-purchase",
-        plugin = {"pretty", "html:target/cucumber-users-report.html"}
+        plugin = {"pretty", "html:target/cucumber-users-report.html", "io.qameta.allure.cucumber7jvm.AllureCucumber7Jvm"}
 )
 public class UsersTestRunner {
 }

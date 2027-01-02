@@ -7,6 +7,9 @@ import org.openqa.selenium.WebDriver;
 import pages.UsersPage;
 import utils.ApiAuthHelper;
 import utils.DriverFactory;
+import io.cucumber.java.Scenario;
+import org.openqa.selenium.OutputType;
+import org.openqa.selenium.TakesScreenshot;
 
 import java.util.*;
 
@@ -35,7 +38,11 @@ public class UsersUiSteps {
     }
 
     @After("@users-ui")
-    public void tearDown() {
+    public void tearDown(Scenario scenario) {
+        if (scenario.isFailed() && driver instanceof TakesScreenshot) {
+            byte[] screenshot = ((TakesScreenshot) driver).getScreenshotAs(OutputType.BYTES);
+            scenario.attach(screenshot, "image/png", "Failure Screenshot");
+        }
         DriverFactory.quitDriver();
         driver = null;
         usersPage = null;
