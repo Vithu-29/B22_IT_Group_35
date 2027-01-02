@@ -138,9 +138,14 @@ Feature: Admin Plant Management API
     And plant API response message should be "Plant deleted successfully"
     And subsequent GET for deleted plant "Parsley" should return 404
 
-  @PLT-API-015 @manual-sales-precondition
-  Scenario: Protect a plant with a sales record
-    When admin sends DELETE for existing plant named "SoldPlant"
-    Then plant API response status should be 409
-    And plant API response success should be false
-    And plant API response message should be "Plant cannot be deleted because it has sales records."
+  @PLT-API-015
+    Scenario: Protect a plant with a sales record
+      Given admin is authenticated for the Plant API
+      And a main category "Herbs" with sub-category "MintSub" exists for Plant API
+      And a plant "MintProtected" exists in sub-category "MintSub" via Plant API
+      And a sale exists for plant "MintProtected" with quantity 1 via Plant API
+      When admin sends DELETE for plant "MintProtected"
+      Then plant API response status should be 409
+      And plant API response success should be false
+      And plant API response message should be "Plant cannot be deleted because it has sales records."
+      And subsequent GET for deleted plant "MintProtected" should return 200

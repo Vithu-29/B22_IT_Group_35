@@ -15,6 +15,8 @@ public class PlantApiSteps {
 
     private static final String PLANTS_PATH = "/api/admin/plants";
     private static final String CATEGORIES_PATH = "/api/admin/categories";
+    private static final String SALES_PATH = "/api/admin/sales";
+    private final List<Integer> cleanupSaleIds = new ArrayList<>();
 
     private Response response;
     private final Map<String, Integer> categoryIds = new LinkedHashMap<>();
@@ -25,6 +27,13 @@ public class PlantApiSteps {
 
     @After("@plant-api")
     public void tearDown() {
+        // 0. Delete seeded sales first so protected plants can be removed cleanly
+        for (int i = cleanupSaleIds.size() - 1; i >= 0; i--) {
+            given().spec(ApiAuthHelper.adminSpec())
+                    .when().delete(SALES_PATH + "/" + cleanupSaleIds.get(i));
+        }
+        cleanupSaleIds.clear();
+
         // 1. Delete seeded plants first
         for (int i = cleanupPlantIds.size() - 1; i >= 0; i--) {
             given().spec(ApiAuthHelper.adminSpec())
@@ -86,6 +95,19 @@ public class PlantApiSteps {
         assertNotNull("Sub-category ID not found: " + subName, catId);
         int id = createPlantViaApi(plantName, catId, 12.5, 10);
         plantIds.put(plantName, id);
+    }
+
+    @Given("a sale exists for plant {string} with quantity {int} via Plant API")
+    public void seedSaleForPlant(String plantName, int quantity) {
+        Integer plantId = plantIds.get(plantName);
+        assertNotNull("Plant ID not found: " + plantName, plantId);
+
+        Response res = given().spec(ApiAuthHelper.adminSpec())
+                .body(Map.of("plantId", plantId, "quantity", quantity))
+                .when().post(SALES_PATH);
+        assertEquals("Failed to seed sale for plant " + plantName + ": " + res.asString(),
+                201, res.statusCode());
+        cleanupSaleIds.add(res.jsonPath().getInt("data.id"));
     }
 
     @Given("plants {string}, {string}, {string} exist in sub-category {string} in that order via Plant API")
